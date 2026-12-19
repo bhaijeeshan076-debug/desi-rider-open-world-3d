@@ -1,0 +1,149 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Desi Rider 3D</title>
+<style>
+body{margin:0;overflow:hidden;background:#87ceeb;font-family:Arial}
+#game{width:100vw;height:100vh;display:block}
+#title{position:absolute;top:12px;width:100%;text-align:center;color:white;font-size:25px;font-weight:bold;text-shadow:2px 2px 4px black}
+.controls{position:absolute;bottom:25px;width:100%;display:flex;justify-content:space-around}
+button{background:#111b;color:white;border:2px solid white;border-radius:15px;padding:18px 25px;font-size:20px}
+#info{position:absolute;top:55px;left:12px;color:white;text-shadow:1px 1px 3px black}
+</style>
+</head>
+<body>
+<div id="title">DESI RIDER 3D</div>
+<div id="info">SPEED: <span id="speed">0</span></div>
+<div class="controls">
+<button id="left">◀</button>
+<button id="brake">BRAKE</button>
+<button id="right">▶</button>
+<button id="go">GO</button>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x87ceeb);
+scene.fog=new THREE.Fog(0x87ceeb,25,110);
+
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,0.1,300);
+camera.position.set(0,5,10);
+
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+document.body.appendChild(renderer.domElement);
+renderer.domElement.id='game';
+
+scene.add(new THREE.HemisphereLight(0xffffff,0x667744,2));
+const sun=new THREE.DirectionalLight(0xffffff,2);
+sun.position.set(-5,10,5);
+scene.add(sun);
+
+function box(w,h,d,color,x,y,z){
+const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
+new THREE.MeshStandardMaterial({color}));
+m.position.set(x,y,z);
+scene.add(m);
+return m;
+}
+
+// Ground
+box(200,0.2,200,0x559944,0,-0.2,-50);
+
+// Road
+box(9,0.12,180,0x333333,0,0,-65);
+for(let z=10;z>-150;z-=10){
+box(0.18,0.03,4,0xffffff,0,0.08,z);
+}
+
+// Roadside houses
+for(let z=5;z>-130;z-=22){
+for(let side of [-1,1]){
+box(4,3,4,0xd9a66f,side*9,1.5,z);
+box(4.5,0.5,4.5,0x993333,side*9,3.25,z);
+box(0.8,1.5,0.2,0x553322,side*9,0.75,z-2.1);
+}
+}
+
+// Trees
+for(let z=8;z>-140;z-=12){
+for(let side of [-1,1]){
+const x=side*(7+Math.random()*5);
+box(0.5,3,0.5,0x654321,x,1.5,z);
+const tree=new THREE.Mesh(
+new THREE.SphereGeometry(1.5,8,8),
+new THREE.MeshStandardMaterial({color:0x16852c}));
+tree.position.set(x,4,z);
+scene.add(tree);
+}
+}
+
+// Bike
+const bike=new THREE.Group();
+scene.add(bike);
+
+function bikeBox(w,h,d,c,x,y,z){
+const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
+new THREE.MeshStandardMaterial({color:c}));
+m.position.set(x,y,z);
+bike.add(m);
+}
+function wheel(z){
+const m=new THREE.Mesh(new THREE.CylinderGeometry(0.48,0.48,0.22,20),
+new THREE.MeshStandardMaterial({color:0x111111}));
+m.rotation.z=Math.PI/2;
+m.position.set(0,0.5,z);
+bike.add(m);
+}
+wheel(-0.9);
+wheel(0.9);
+bikeBox(0.5,0.35,1.2,0xdd2222,0,1,-0.05);
+bikeBox(0.55,0.35,0.5,0x222222,0,1.4,0.1);
+bikeBox(0.12,0.8,0.12,0xcccccc,0,1.25,0.95);
+bikeBox(1,0.12,0.12,0x222222,0,1.75,1);
+bikeBox(0.45,0.15,0.35,0xffdd00,0,1.45,-0.8);
+bike.position.set(0,0,3);
+
+// Controls
+let speed=0,steer=0;
+function hold(id,fn){
+const b=document.getElementById(id);
+b.addEventListener('pointerdown',e=>{e.preventDefault();fn(true)});
+b.addEventListener('pointerup',()=>fn(false));
+b.addEventListener('pointerleave',()=>fn(false));
+b.addEventListener('pointercancel',()=>fn(false));
+}
+hold('left',v=>steer=v?-1:0);
+hold('right',v=>steer=v?1:0);
+hold('go',v=>speed=v?0.8:0);
+hold('brake',v=>speed=v?-0.5:0);
+
+function animate(){
+requestAnimationFrame(animate);
+bike.position.x+=steer*0.12;
+bike.position.x=Math.max(-3.5,Math.min(3.5,bike.position.x));
+bike.position.z=3;
+bike.rotation.z=-steer*0.15;
+
+scene.position.z+=speed*0.25;
+if(scene.position.z>10)scene.position.z=0;
+camera.position.x+=(bike.position.x*0.5-camera.position.x)*0.05;
+camera.lookAt(bike.position.x,0.8,-5);
+document.getElementById('speed').textContent=Math.round(Math.abs(speed)*100);
+renderer.render(scene,camera);
+}
+animate();
+
+window.addEventListener('resize',()=>{
+camera.aspect=innerWidth/innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
